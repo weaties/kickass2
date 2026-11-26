@@ -1,0 +1,33 @@
+name: Submit an idea, bug or tech-debt item
+description: Goes to Triage. The intake agent checks for duplicates.
+labels: ["triage"]
+body:
+  - type: markdown
+    attributes:
+      value: You can also email the intake address. Either way, the item lands in Triage.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: In plain language, what is the need or problem, and who has it?
+    validations:
+      required: true
+  - type: dropdown
+    id: side
+    attributes:
+      label: Which side does it serve?
+      options: [Provider, Consumer, Arbitrator, Platform]
+    validations:
+      required: true
+  - type: dropdown
+    id: type
+    attributes:
+      label: Type
+      options: [Feature, Bug, Tech debt, Idea]
+    validations:
+      required: true
+  - type: input
+    id: submitter
+    attributes:
+      label: Submitter (if not you)
+      description: For agents filing on someone's behalf, or items relayed from a conversation.
