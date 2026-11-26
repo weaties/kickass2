@@ -2,11 +2,11 @@
 //   env: GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_EVENT_PATH, ANTHROPIC_API_KEY, INTAKE_MODEL (optional)
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { LABELS } from "../shared/fields.js";
+import { LABELS } from "../../lib/fields.js";
 import { parseForm, parseEmailHeader } from "./form.js";
 import { classify, DEFAULT_MODEL } from "./classify.js";
 import { PROCESSED_MARKER, renderEmailBody, renderComment, renderFailureComment } from "./render.js";
-import { makeGitHub } from "./github.js";
+import { makeGitHub } from "../../lib/github.js";
 
 export function shouldSkip(issue) {
   if (issue.pull_request) return "pull request";

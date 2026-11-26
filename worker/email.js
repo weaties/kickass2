@@ -1,7 +1,7 @@
 // Pure helpers for the email Worker. No Cloudflare-only imports here, so this file
 // is unit-tested under Node.
 
-import { LABELS } from "../shared/fields.js";
+import { LABELS } from "../lib/fields.js";
 
 export const MAX_BODY_CHARS = 20000;
 
@@ -14,6 +14,30 @@ export function parseAllowlist(raw) {
   if (!raw) return new Map();
   const obj = JSON.parse(raw);
   return new Map(Object.entries(obj).map(([email, name]) => [email.trim().toLowerCase(), String(name)]));
+}
+
+/** Reverse lookup: display name -> email (names in the allowlist must be unique). */
+export function emailForName(allowlist, name) {
+  for (const [email, n] of allowlist) if (n === name) return email;
+  return null;
+}
+
+/** "Re: Question about: X [#42]" or "[#42] ..." -> 42 */
+export function threadNumber(subject) {
+  const m = /\[#(\d+)\]/.exec(subject ?? "");
+  return m ? Number(m[1]) : null;
+}
+
+/** Keep only the new part of an email reply (drop quoted history and "On ... wrote:" lines). */
+export function stripQuotedReply(text) {
+  const lines = (text ?? "").split(/\r?\n/);
+  const out = [];
+  for (const line of lines) {
+    if (/^On .+wrote:\s*$/.test(line) || /^-{2,}\s*Original Message/i.test(line) || /^From: /.test(line)) break;
+    if (/^\s*>/.test(line)) continue;
+    out.push(line);
+  }
+  return out.join("\n").trim();
 }
 
 export function lookupSubmitter(allowlist, fromAddress) {
@@ -65,6 +89,7 @@ export function confirmationText({ submitterName, issueNumber, title }) {
     "",
     `Thanks, we've got it. Your submission "${title}" is now item #${issueNumber} in Triage.`,
     "The COO/TPM reviews new items and will follow up if there are questions.",
+    "To add details, just reply to this email.",
     "",
     "— Intake bot (automated reply)",
   ].join("\n");

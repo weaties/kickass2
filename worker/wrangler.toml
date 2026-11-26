@@ -1,0 +1,22 @@
+name = "pm-intake"
+main = "index.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# owner/repo that holds the tracker issues and board/config.json
+TRACKER_REPO = "YOUR-ORG/YOUR-TRACKER-REPO"
+# the address people email; a Cloudflare Email Routing address routed to this Worker
+INTAKE_ADDRESS = "ideas@example.com"
+
+# Transition log (time in stage, latency, throughput). Create with:
+#   npx wrangler d1 create pm && npx wrangler d1 execute pm --remote --file schema.sql
+[[d1_databases]]
+binding = "DB"
+database_name = "pm"
+database_id = "REPLACE-WITH-ID-FROM-wrangler-d1-create"
+
+# Outbound mail (triage questions now, reports later). Recipients must be verified
+# destination addresses in Cloudflare Email Routing.
+[[send_email]]
+name = "SEND_EMAIL"

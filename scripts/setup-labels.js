@@ -1,6 +1,6 @@
 // One-time: create or update intake labels in the tracker repo.
 //   GITHUB_TOKEN=... TRACKER_REPO=owner/repo node scripts/setup-labels.js
-import { LABEL_DEFS } from "../intake/shared/fields.js";
+import { LABEL_DEFS } from "../lib/fields.js";
 
 const { GITHUB_TOKEN: token, TRACKER_REPO: repo } = process.env;
 if (!token || !repo) throw new Error("Set GITHUB_TOKEN and TRACKER_REPO");

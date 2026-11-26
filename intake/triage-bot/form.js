@@ -1,6 +1,6 @@
 // Parse the body GitHub produces from .github/ISSUE_TEMPLATE/submit.yml:
 //   ### Heading\n\nvalue\n\n### Heading\n\n_No response_
-import { SIDES, TYPES } from "../shared/fields.js";
+import { SIDES, TYPES } from "../../lib/fields.js";
 
 const HEADINGS = {
   description: "Description",

@@ -4,7 +4,7 @@ import { parseForm, parseEmailHeader } from "../intake/triage-bot/form.js";
 import { validateResult, buildUserMessage, classify, OUTPUT_SCHEMA } from "../intake/triage-bot/classify.js";
 import { processIssue, shouldSkip, buildSubmission } from "../intake/triage-bot/run.js";
 import { PROCESSED_MARKER } from "../intake/triage-bot/render.js";
-import { buildIssue } from "../intake/worker/email.js";
+import { buildIssue } from "../worker/email.js";
 
 const FORM_BODY = `### Description
 

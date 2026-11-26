@@ -19,6 +19,7 @@ GitHub issue form / agent `gh issue create` ──┤
 - **Allowlist:** only registered addresses can submit by email. Other senders are rejected at the SMTP level and nothing is created. Submitter email addresses stay in a Worker secret, and issues show only display names.
 - **Submitter's choice wins:** if a form submitter picked side/type, the agent keeps it and notes any disagreement for the COO/TPM.
 - **Failure mode:** if the agent errors or declines, the issue still lands in Triage with `needs-manual-intake` and the submitter is still acknowledged.
+- **Replies:** confirmations carry `[#n]` in the subject. Replying adds the text as a comment on that item instead of creating a new one.
 - **Agents filing items:** `gh issue create --title "..." --body "..." --label triage,type:tech-debt,side:platform`. The intake agent fills in the rest and checks for duplicates.
 
 ## Fields at intake
@@ -40,10 +41,10 @@ Triage fields (product area, size, draft priority, initiative) arrive with the b
 1. **Labels:** `GITHUB_TOKEN=<token with repo admin> TRACKER_REPO=owner/repo npm run setup-labels`
 2. **Action secret:** repo Settings → Secrets and variables → Actions → add `ANTHROPIC_API_KEY`.
    Optional repo variable `INTAKE_MODEL` (default `claude-opus-5-5`).
-3. **GitHub token for the Worker:** create a fine-grained PAT scoped to the tracker repo with **Issues: Read and write**. Use a PAT, not a GitHub App installation token that Actions would ignore: issues created with a PAT trigger the intake Action.
+3. **GitHub token for the Worker:** the bot account's fine-grained PAT (see [board setup](board.md#setup-one-time-after-moving-the-repo-into-the-org)). Issues created with a PAT trigger the intake Action.
 4. **Worker:**
    ```sh
-   cd intake/worker
+   cd worker
    # edit wrangler.toml: TRACKER_REPO, INTAKE_ADDRESS (e.g. ideas@yourdomain.com)
    npx wrangler login
    npx wrangler secret put GITHUB_TOKEN

@@ -7,7 +7,9 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "triage-bot": "node intake/triage-bot/run.js",
-    "setup-labels": "node scripts/setup-labels.js"
+    "setup-labels": "node scripts/setup-labels.js",
+    "setup-project": "node scripts/setup-project.js",
+    "board": "node scripts/board.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

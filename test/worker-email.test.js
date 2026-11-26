@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseAllowlist, lookupSubmitter, cleanSubject, buildIssue, confirmationText, MAX_BODY_CHARS } from "../intake/worker/email.js";
-import { createIssue } from "../intake/worker/github.js";
+import { parseAllowlist, lookupSubmitter, cleanSubject, buildIssue, confirmationText, MAX_BODY_CHARS } from "../worker/email.js";
+import { makeGitHub } from "../lib/github.js";
 
 test("allowlist lookup is case-insensitive and unknown senders get null", () => {
   const al = parseAllowlist('{"PO@Example.com": "Pat (PO)"}');
@@ -39,13 +39,13 @@ test("confirmation mentions issue number and uses first name", () => {
   assert.match(t, /#42/);
 });
 
-test("createIssue posts to the repo and surfaces errors", async () => {
+test("GitHub client createIssue posts to the repo and surfaces errors", async () => {
   let seen;
   const ok = async (url, init) => { seen = { url, init }; return { ok: true, json: async () => ({ number: 7 }) }; };
-  const res = await createIssue({ token: "t", repo: "o/r", title: "T", body: "B", labels: ["triage"], fetchImpl: ok });
+  const res = await makeGitHub({ token: "t", repo: "o/r", fetchImpl: ok }).createIssue({ title: "T", body: "B", labels: ["triage"] });
   assert.equal(res.number, 7);
   assert.equal(seen.url, "https://api.github.com/repos/o/r/issues");
   assert.deepEqual(JSON.parse(seen.init.body).labels, ["triage"]);
   const bad = async () => ({ ok: false, status: 403, text: async () => "nope" });
-  await assert.rejects(createIssue({ token: "t", repo: "o/r", title: "T", body: "B", labels: [], fetchImpl: bad }), /403/);
+  await assert.rejects(makeGitHub({ token: "t", repo: "o/r", fetchImpl: bad }).createIssue({ title: "T", body: "B", labels: [] }), /403/);
 });

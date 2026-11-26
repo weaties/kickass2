@@ -1,7 +1,7 @@
 // One Claude call per new item: structure the submission and flag likely duplicates.
 // The agent only ever suggests; it never closes or merges anything.
 import Anthropic from "@anthropic-ai/sdk";
-import { SIDES, TYPES } from "../shared/fields.js";
+import { SIDES, TYPES } from "../../lib/fields.js";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 const EXCERPT_CHARS = 400;
