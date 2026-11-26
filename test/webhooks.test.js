@@ -14,13 +14,14 @@ function setup({ item = {}, counts = {}, comments = [], prs = {} } = {}) {
     fields: { Area: "Provider", Size: "S", Priority: "P1", Capacity: "Product", Signoff: "Agreed" },
   };
   const theItem = { ...base, ...item };
-  const calls = { status: [], dates: [], comments: [], labels: [], removed: [], rest: [], added: [], mail: [] };
+  const calls = { status: [], dates: [], comments: [], labels: [], removed: [], rest: [], added: [], mail: [], updates: [], archived: [] };
   const gh = {
     comment: async (n, b) => calls.comments.push([n, b]),
     addLabels: async (n, l) => calls.labels.push([n, ...l]),
     removeLabel: async (n, l) => calls.removed.push([n, l]),
     listComments: async () => comments,
     rest: async (...a) => calls.rest.push(a),
+    updateIssue: async (n, f) => calls.updates.push([n, f]),
   };
   const project = {
     load: async () => ({ projectId: "PROJ" }),
@@ -30,6 +31,7 @@ function setup({ item = {}, counts = {}, comments = [], prs = {} } = {}) {
     setDate: async (id, f, d) => calls.dates.push([id, f, d]),
     addIssue: async (nodeId) => { calls.added.push(nodeId); return "NEWITEM"; },
     countByStatus: async () => counts,
+    archiveItem: async (id) => calls.archived.push(id),
     prChecksState: async (_r, n) => prs[n] ?? { state: null, body: "" },
   };
   const store = makeMemoryStore();
@@ -227,4 +229,51 @@ test("needs-info on a GitHub submission does nothing extra", async () => {
   const r = await handleEvent("issues", { action: "labeled", label: { name: "needs-info" }, repository: { full_name: "org/tracker" }, issue: { number: 7, body: "form body" } }, deps);
   assert.match(r, /not an email submission/);
   assert.equal(calls.mail.length, 0);
+});
+
+test("Triage -> Backlog requires the triage fields and an initiative decision", async () => {
+  const { deps, calls } = setup({ item: { status: "Triage", fields: { Area: "Provider" }, hasParent: false } });
+  const r = await handleEvent("projects_v2_item", statusEvent("Triage", "Backlog"), deps);
+  assert.match(r, /triage incomplete/);
+  assert.deepEqual(calls.status, [["ITEM1", "Status", "Triage"]]);
+  assert.match(calls.comments[0][1], /Size[\s\S]*Draft Priority[\s\S]*initiative/);
+  const ok = setup({ item: { status: "Triage", fields: { Area: "Provider", Size: "S", Priority: "P3" }, hasParent: false, labels: ["initiative:none"] } });
+  await handleEvent("projects_v2_item", statusEvent("Triage", "Backlog"), ok.deps);
+  assert.equal(ok.calls.status.length, 0);
+});
+
+test("PO move to Production closes the issue as completed; rollback reopens it", async () => {
+  const po = setup({ item: { state: "OPEN" } });
+  await handleEvent("projects_v2_item", statusEvent("PO Acceptance", "Production", "pat"), po.deps);
+  assert.deepEqual(po.calls.updates, [[7, { state: "closed", state_reason: "completed" }]]);
+  const dev = setup({ item: { state: "OPEN" } });
+  await handleEvent("projects_v2_item", statusEvent("PO Acceptance", "Production", "dev"), dev.deps);
+  assert.equal(dev.calls.updates.length, 0);
+  const back = setup({ item: { state: "CLOSED" } });
+  await handleEvent("projects_v2_item", statusEvent("Production", "Staging", "dev"), back.deps);
+  assert.deepEqual(back.calls.updates, [[7, { state: "open" }]]);
+});
+
+test("declined or merged issues are archived off the board; completed ones stay", async () => {
+  const { deps, calls } = setup();
+  for (const reason of ["not_planned", "duplicate", "completed"]) {
+    await handleEvent("issues", { action: "closed", repository: { full_name: "org/tracker" }, issue: { number: 7, state_reason: reason } }, deps);
+  }
+  assert.deepEqual(calls.archived, ["ITEM1", "ITEM1"]);
+});
+
+test("initiatives join the Project without a stage; roadmap issue is not added", async () => {
+  const { deps, calls } = setup();
+  await handleEvent("issues", { action: "opened", repository: { full_name: "org/tracker" }, issue: { number: 40, node_id: "INI", labels: [{ name: "initiative" }] } }, deps);
+  await handleEvent("issues", { action: "opened", repository: { full_name: "org/tracker" }, issue: { number: 41, node_id: "RM", labels: [{ name: "roadmap" }] } }, deps);
+  assert.deepEqual(calls.added, ["INI"]);
+  assert.equal(calls.status.length, 0);
+});
+
+test("quarter changes by anyone but the COO are flagged", async () => {
+  const { deps, calls } = setup({ item: { labels: ["initiative"] } });
+  const ev = statusEvent(null, "x", "pat");
+  ev.changes.field_value = { field_name: "Quarter", to: { name: "2027 Q2" } };
+  await handleEvent("projects_v2_item", ev, deps);
+  assert.match(calls.comments[0][1], /FYI @sam: @pat changed this initiative's quarter to \*\*2027 Q2\*\*/);
 });

@@ -1,0 +1,18 @@
+name: Roadmap initiative (COO/TPM)
+description: A roadmap initiative that groups two or more features. Features become its sub-issues.
+labels: ["initiative"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What outcome this initiative delivers, and for which side of the marketplace.
+    validations:
+      required: true
+  - type: textarea
+    id: success
+    attributes:
+      label: How we'll know it worked
+  - type: markdown
+    attributes:
+      value: After creating it, set its **Quarter** on the Project and add features with **Add sub-issue**.

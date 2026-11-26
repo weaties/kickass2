@@ -155,6 +155,7 @@ test("skips PRs, opted-out and already-processed issues", () => {
   assert.equal(shouldSkip({ labels: [{ name: "skip-intake" }] }), "skip-intake label");
   assert.equal(shouldSkip({ body: `x ${PROCESSED_MARKER}` }), "already processed");
   assert.equal(shouldSkip({ body: "x", labels: [] }), null);
+  assert.equal(shouldSkip({ body: "x", labels: [{ name: "initiative" }] }), "planning issue");
 });
 
 test("freeform issue uses the whole body and author", () => {

@@ -7,18 +7,19 @@ The board is a GitHub Project owned by your organization. The Worker that handle
 | Stage | WIP | Moved in by | Rule enforced |
 |---|---|---|---|
 | Triage | | automatic on new issue | |
-| Backlog | | COO/TPM (accept from Triage); drag to rank | Ranking changes by anyone but the COO/TPM are flagged to them |
+| Backlog | | COO/TPM (accept from Triage); drag to rank | Area, Size, Priority and an initiative decision required to leave Triage. Ranking changes by anyone but the COO/TPM are flagged to them |
 | Ready | | COO/TPM | **Definition of Ready** checked; if it fails, the item goes back with the gaps listed |
 | In Progress | 5 | agent, via `npm run board -- start <n>` | refuses if Code Review or In Progress is full |
 | Automated Testing | | automatic: non-draft PR with `Item: #n` opened | |
 | Code Review | **3** | automatic: CI green | **when full, agents start no new work** |
 | Staging | 3 | automatic: PR merged | |
 | PO Acceptance | 3 | PO, when they start clicking through on staging | |
-| Production | | **PO only** ("ready to go") | anyone else's move is reverted |
+| Production | | **PO only** ("ready to go") | anyone else's move is reverted. The PO's move closes the issue as completed (= done for roadmap progress); moving it back out reopens it |
 
 - **Backward moves** are allowed. The item gets the `sent-back` label. If the mover hasn't commented in the last 30 minutes, it also gets `needs-backward-note` and a request for the note, and the next human comment clears it. `sent-back` clears when the item moves forward again.
 - **WIP limits** live in `board/config.json`. Edit the numbers there and commit; the Worker and the agent command line pick them up within a minute. GitHub's column limits on the board view are only visual, so mirror them there by hand.
 - **Every stage change** is logged with time and actor, and stamps the item's **Stage since** date. This log feeds the reports in stage 4.
+- **Declined or merged items** (closed as not planned or duplicate) are archived off the board automatically.
 - **Automation moves are never policed.** They are made by the bot account listed under `people.bots`.
 
 ### Definition of Ready (Backlog → Ready)
@@ -44,7 +45,8 @@ Area, Size, Priority and Capacity set · **Signoff = Agreed** (Product capacity 
 | Signoff | Pending / Agreed | Agreed after the weekly COO/TPM and PO review |
 | Capacity | Product / Engineering (the reserved 20%, set in `engineeringCapacityShare`) | COO/TPM or developer |
 | Stage since | date | automatic |
-| Initiative | the item's parent issue (stage 3), or the `initiative:none` label | COO/TPM |
+| Initiative | the item's parent issue (see [roadmap](roadmap.md)), or the `initiative:none` label | COO/TPM |
+| Quarter | 2027 Q1 / Q2 / Q3 (initiatives only) | COO/TPM |
 
 **Editing Areas:** Project → Settings → Area. Add or rename options there; renames apply to all items. **To merge two areas,** filter the table by the old area, select all, set the new area, then delete the old option.
 
@@ -63,9 +65,9 @@ Create each view as a new tab in the Project, type the filter, and set the visib
 
 | View | Layout | Filter | Show / sort |
 |---|---|---|---|
-| **Board** (COO/TPM) | Board, columns = Status | `is:open` | Size, Area, Priority, Capacity, Stage since, Labels; set column limits 5/3/3/3 |
+| **Board** (COO/TPM) | Board, columns = Status | `-label:initiative` | Size, Area, Priority, Capacity, Stage since, Labels; set column limits 5/3/3/3 |
 | **Triage** (COO/TPM) | Table | `is:open status:Triage` | Labels (`possible-duplicate`, side, type), Area, Size, Priority, Capacity, Parent issue |
-| **Flow** (COO/TPM) | Table, group by Status | `is:open -status:Triage,Backlog,Production` | Stage since (sort ascending = longest-waiting first), Size, Assignees. Insights → "Status over time" chart for throughput |
+| **Flow** (COO/TPM) | Table, group by Status | `-label:initiative -status:Triage,Backlog,Production` | Stage since (sort ascending = longest-waiting first), Size, Assignees. Insights → "Status over time" chart for throughput |
 | **PO: Upcoming** | Table | `is:open status:Backlog,Ready` | Title, Size, Area, Capacity, Parent issue only (hide labels, PRs, assignees). Manual sort = ranking |
 | **PO: Priorities to agree** | Table | `is:open capacity:Product signoff:Pending -status:Triage` | Title, Size, Priority, Area: the weekly ranking-review agenda |
 | **PO: To accept** | Board | `is:open status:Staging,"PO Acceptance"` | Title, Size, Stage since |

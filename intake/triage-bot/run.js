@@ -10,7 +10,9 @@ import { makeGitHub } from "../../lib/github.js";
 
 export function shouldSkip(issue) {
   if (issue.pull_request) return "pull request";
-  if ((issue.labels ?? []).some((l) => (l.name ?? l) === LABELS.skipIntake)) return "skip-intake label";
+  const labels = (issue.labels ?? []).map((l) => l.name ?? l);
+  if (labels.includes(LABELS.skipIntake)) return "skip-intake label";
+  if (labels.includes(LABELS.initiative) || labels.includes(LABELS.roadmap)) return "planning issue";
   if ((issue.body ?? "").includes(PROCESSED_MARKER)) return "already processed";
   return null;
 }
@@ -43,6 +45,7 @@ export async function processIssue(issue, { gh, classifyFn, log = console.log })
   const open = await gh.listOpenIssues();
   const candidates = open
     .filter((i) => i.number !== issue.number)
+    .filter((i) => !(i.labels ?? []).some((l) => [LABELS.initiative, LABELS.roadmap].includes(l.name ?? l)))
     .map((i) => ({ number: i.number, title: i.title, body: i.body ?? "", labels: (i.labels ?? []).map((l) => l.name ?? l) }));
   const titles = Object.fromEntries(candidates.map((c) => [c.number, c.title]));
 

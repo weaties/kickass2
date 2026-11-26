@@ -4,7 +4,7 @@
 // deps: { config, gh, project, store, mailer, allowlist, now: () => Date, log }
 
 import { LABELS, PROJECT_FIELDS as F } from "../lib/fields.js";
-import { isBackward, isBot, hasRole, readinessProblems, stage, linkedItemNumbers, PR_MOVES, today } from "../lib/board.js";
+import { isBackward, isBot, hasRole, readinessProblems, acceptanceProblems, isPlanningIssue, stage, linkedItemNumbers, PR_MOVES, today } from "../lib/board.js";
 import { parseEmailHeader } from "../intake/triage-bot/form.js";
 import { emailForName } from "./email.js";
 
@@ -16,6 +16,7 @@ export async function handleEvent(event, payload, deps) {
       if (repo !== config.trackerRepo) return "ignored: not tracker repo";
       if (payload.action === "opened") return onIssueOpened(payload.issue, deps);
       if (payload.action === "labeled" && payload.label?.name === LABELS.needsInfo) return onNeedsInfo(payload.issue, payload.sender?.login, deps);
+      if (payload.action === "closed") return onIssueClosed(payload.issue, deps);
       return "ignored";
     case "issue_comment":
       if (repo !== config.trackerRepo || payload.action !== "created") return "ignored";
@@ -24,6 +25,7 @@ export async function handleEvent(event, payload, deps) {
       const { projectId } = await deps.project.load();
       if (payload.projects_v2_item?.project_node_id !== projectId) return "ignored: other project";
       if (payload.action === "edited" && payload.changes?.field_value?.field_name === F.status) return onStatusChanged(payload, deps);
+      if (payload.action === "edited" && payload.changes?.field_value?.field_name === F.quarter) return onQuarterChanged(payload, deps);
       if (payload.action === "reordered") return onReordered(payload, deps);
       return "ignored";
     }
@@ -48,9 +50,33 @@ export async function handleEvent(event, payload, deps) {
 }
 
 async function onIssueOpened(issue, { project }) {
+  const labels = (issue.labels ?? []).map((l) => l.name ?? l);
+  if (labels.includes(LABELS.roadmap)) return "ignored: roadmap issue";
   const itemId = await project.addIssue(issue.node_id);
+  // Initiatives live on the Project (for the Quarter field) but not in a board stage.
+  if (labels.includes(LABELS.initiative)) return `added initiative #${issue.number}`;
   await project.setSingleSelect(itemId, F.status, "Triage");
   return `added #${issue.number} to Triage`;
+}
+
+/** Declined or merged items leave the board; completed ones stay in Production. */
+async function onIssueClosed(issue, { config, project }) {
+  if (issue.state_reason === "completed") return "ignored: completed";
+  const item = await project.findItemByIssue(config.trackerRepo, issue.number);
+  if (!item) return "ignored: not on board";
+  await project.archiveItem(item.itemId);
+  return `archived #${issue.number} (${issue.state_reason})`;
+}
+
+async function onQuarterChanged(payload, { config, gh, project }) {
+  const actor = payload.sender?.login;
+  if (isBot(config, actor) || hasRole(config, "coo", actor)) return "ignored: roadmap owner";
+  const item = await project.getItem(payload.projects_v2_item.node_id);
+  if (!item?.number) return "ignored";
+  const owners = (config.people?.coo ?? []).map((l) => `@${l}`).join(" ");
+  const to = payload.changes.field_value.to?.name ?? "none";
+  await gh.comment(item.number, `FYI ${owners}: @${actor} changed this initiative's quarter to **${to}**. The COO/TPM owns the roadmap.`);
+  return "quarter change flagged";
 }
 
 async function onStatusChanged(payload, deps) {
@@ -68,7 +94,7 @@ async function onStatusChanged(payload, deps) {
   await project.setDate(itemId, F.stageSince, today(now()));
 
   // Only issues in the tracker repo get rule checks (drafts and PR cards are just logged).
-  if (!item?.number || item.repo !== config.trackerRepo) return `logged ${from} -> ${to}`;
+  if (!item?.number || item.repo !== config.trackerRepo || isPlanningIssue(item.labels)) return `logged ${from} -> ${to}`;
   const n = item.number;
   const backward = isBackward(config, from, to);
   const notes = [`logged ${from} -> ${to}`];
@@ -78,7 +104,25 @@ async function onStatusChanged(payload, deps) {
     await gh.removeLabel(n, LABELS.needsBackwardNote);
   }
 
+  // Done = Production: close as completed so initiative progress bars count it; reopen on rollback.
+  if (to === "Production" && item.state !== "CLOSED" && (isBot(config, actor) || hasRole(config, "po", actor))) {
+    await gh.updateIssue(n, { state: "closed", state_reason: "completed" });
+  }
+  if (from === "Production" && to !== "Production" && item.state === "CLOSED") {
+    await gh.updateIssue(n, { state: "open" });
+  }
+
   if (!isBot(config, actor)) {
+    // Triage -> Backlog: triage fields filled in.
+    if (from === "Triage" && to !== "Triage" && !backward) {
+      const problems = acceptanceProblems(item);
+      if (problems.length) {
+        await project.setSingleSelect(itemId, F.status, "Triage");
+        await gh.comment(n, [`@${actor} triage isn't complete yet, so I moved this back to **Triage**:`, "", ...problems.map((p) => `- ${p}`)].join("\n"));
+        return `${notes[0]}; reverted (triage incomplete)`;
+      }
+    }
+
     // Definition of Ready gate.
     if (to === "Ready" && !backward) {
       const problems = readinessProblems(item);

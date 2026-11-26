@@ -20,3 +20,7 @@ database_id = "REPLACE-WITH-ID-FROM-wrangler-d1-create"
 # destination addresses in Cloudflare Email Routing.
 [[send_email]]
 name = "SEND_EMAIL"
+
+# Hourly: regenerate the roadmap issue. (Reports are added in stage 4.)
+[triggers]
+crons = ["7 * * * *"]

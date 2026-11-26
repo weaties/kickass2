@@ -1,32 +1,72 @@
 {
   "trackerRepo": "YOUR-ORG/YOUR-TRACKER-REPO",
-  "project": { "owner": "YOUR-ORG", "number": 1 },
-
-  "stages": [
-    { "name": "Triage" },
-    { "name": "Backlog" },
-    { "name": "Ready" },
-    { "name": "In Progress", "wip": 5 },
-    { "name": "Automated Testing" },
-    { "name": "Code Review", "wip": 3, "blocksNewWork": true },
-    { "name": "Staging", "wip": 3 },
-    { "name": "PO Acceptance", "wip": 3 },
-    { "name": "Production" }
-  ],
-
-  "people": {
-    "po": ["po-github-login"],
-    "coo": ["coo-github-login"],
-    "developer": ["dev-github-login"],
-    "bots": ["pm-bot-github-login", "github-actions[bot]"]
+  "project": {
+    "owner": "YOUR-ORG",
+    "number": 1
   },
-
+  "stages": [
+    {
+      "name": "Triage"
+    },
+    {
+      "name": "Backlog"
+    },
+    {
+      "name": "Ready"
+    },
+    {
+      "name": "In Progress",
+      "wip": 5
+    },
+    {
+      "name": "Automated Testing"
+    },
+    {
+      "name": "Code Review",
+      "wip": 3,
+      "blocksNewWork": true
+    },
+    {
+      "name": "Staging",
+      "wip": 3
+    },
+    {
+      "name": "PO Acceptance",
+      "wip": 3
+    },
+    {
+      "name": "Production"
+    }
+  ],
+  "people": {
+    "po": [
+      "po-github-login"
+    ],
+    "coo": [
+      "coo-github-login"
+    ],
+    "developer": [
+      "dev-github-login"
+    ],
+    "bots": [
+      "pm-bot-github-login",
+      "github-actions[bot]"
+    ]
+  },
   "engineeringCapacityShare": 0.2,
   "rankingReview": "weekly",
   "backwardNoteGraceMinutes": 30,
-
   "promotion": {
     "comment": "Optional: set dispatchRepo to owner/repo to send a repository_dispatch 'promote-to-production' event when the PO approves.",
     "dispatchRepo": null
+  },
+  "roadmap": {
+    "quarters": [
+      "2027 Q1",
+      "2027 Q2",
+      "2027 Q3"
+    ],
+    "minFeaturesPerInitiative": 2,
+    "issueNumber": null
   }
 }

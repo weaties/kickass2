@@ -6,7 +6,7 @@ A lightweight product-management system for a three-sided marketplace (providers
 |---|---|
 | 1. Intake (email + GitHub form → Triage, duplicate flags, confirmations) | built: see [docs/intake.md](docs/intake.md) |
 | 2. Board (stages, WIP limits, triage fields, rules, views) | built: see [docs/board.md](docs/board.md) |
-| 3. Roadmap (quarters → initiatives → features) | not started |
+| 3. Roadmap (quarters → initiatives → features) | built: see [docs/roadmap.md](docs/roadmap.md) |
 | 4. Reports (daily counts, weekly latency, weekly releases) | not started |
 | 5. Ideation-log import | not started |
 

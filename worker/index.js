@@ -16,6 +16,7 @@ import { LABELS } from "../lib/fields.js";
 import { handleEvent } from "./webhooks.js";
 import { makeD1Store } from "./store.js";
 import { verifySignature } from "./signature.js";
+import { refreshRoadmap } from "./roadmap-job.js";
 
 let configCache = { at: 0, value: null };
 
@@ -89,21 +90,7 @@ export default {
 
     // Acknowledge fast (GitHub times out at 10s); do the work in the background.
     ctx.waitUntil((async () => {
-      const gh = makeGitHub({ token: env.GITHUB_TOKEN, repo: env.TRACKER_REPO });
-      const config = await loadConfig(gh);
-      const deps = {
-        config,
-        gh,
-        project: makeProject({ gh, owner: config.project.owner, number: config.project.number }),
-        store: makeD1Store(env.DB),
-        allowlist: parseAllowlist(env.ALLOWLIST),
-        mailer: {
-          send: ({ to, subject, text }) =>
-            env.SEND_EMAIL.send(new EmailMessage(env.INTAKE_ADDRESS, to, mimeText({ from: env.INTAKE_ADDRESS, to, subject, text }))),
-        },
-        now: () => new Date(),
-        log: console.log,
-      };
+      const deps = await makeDeps(env);
       try {
         const result = await handleEvent(event, payload, deps);
         console.log(`${event}.${payload.action ?? ""}: ${result}`);
@@ -113,7 +100,36 @@ export default {
     })());
     return new Response("accepted", { status: 202 });
   },
+
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil((async () => {
+      const deps = await makeDeps(env);
+      try {
+        console.log(await refreshRoadmap(deps));
+      } catch (err) {
+        console.error("roadmap refresh failed:", err);
+      }
+    })());
+  },
 };
+
+async function makeDeps(env) {
+  const gh = makeGitHub({ token: env.GITHUB_TOKEN, repo: env.TRACKER_REPO });
+  const config = await loadConfig(gh);
+  return {
+    config,
+    gh,
+    project: makeProject({ gh, owner: config.project.owner, number: config.project.number }),
+    store: makeD1Store(env.DB),
+    allowlist: parseAllowlist(env.ALLOWLIST),
+    mailer: {
+      send: ({ to, subject, text }) =>
+        env.SEND_EMAIL.send(new EmailMessage(env.INTAKE_ADDRESS, to, mimeText({ from: env.INTAKE_ADDRESS, to, subject, text }))),
+    },
+    now: () => new Date(),
+    log: console.log,
+  };
+}
 
 function stripHtml(html) {
   return (html ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();

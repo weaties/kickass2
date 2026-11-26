@@ -57,8 +57,8 @@ if (JSON.stringify(want) === JSON.stringify(have)) {
   console.log(`Status options set: ${want.join(" → ")}`);
 }
 
-// Custom single-select fields.
-for (const [name, opts] of Object.entries(SEED_OPTIONS)) {
+// Custom single-select fields (Quarter options come from config.roadmap.quarters).
+for (const [name, opts] of Object.entries({ ...SEED_OPTIONS, [F.quarter]: config.roadmap.quarters })) {
   if (fields.some((f) => f.name === name)) { console.log(`Field "${name}" exists (edit options in the Project UI)`); continue; }
   await gh.graphql(
     `mutation($p: ID!, $n: String!, $o: [ProjectV2SingleSelectFieldOptionInput!]) { createProjectV2Field(input: {projectId: $p, dataType: SINGLE_SELECT, name: $n, singleSelectOptions: $o}) { projectV2Field { ... on ProjectV2SingleSelectField { id } } } }`,
