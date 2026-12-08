@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b1f3a">
+<title>Sahali's Start Sequence</title>
+<style>
+  :root {
+    --bg: #0b1f3a;
+    --panel: #12305a;
+    --ink: #f4f7fb;
+    --muted: #9fb3cf;
+    --accent: #ffd23f;
+    --go: #3ddc84;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none; overflow: hidden; }
+  body { display: flex; flex-direction: column; padding: env(safe-area-inset-top) 2vw env(safe-area-inset-bottom); }
+
+  header { display: flex; justify-content: space-between; align-items: center; padding: 1.5vh 1vw; }
+  header h1 { font-size: clamp(18px, 3vh, 30px); margin: 0; font-weight: 700; letter-spacing: .02em; }
+  header .clock { font-size: clamp(18px, 3vh, 30px); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .icon-btn { background: none; border: 1px solid #2c4b78; color: var(--ink); border-radius: 10px;
+    font-size: clamp(16px, 2.4vh, 22px); padding: .4em .8em; cursor: pointer; margin-left: 1vw; }
+
+  /* Signal mast */
+  .mast { flex: 1 1 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2vw; min-height: 0; padding: 1vh 2vw 0; }
+  .slot { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 0; }
+  .pole-wrap { position: relative; flex: 1 1 auto; width: 100%; min-height: 0; }
+  .pole { position: absolute; left: 18%; top: 0; bottom: 0; width: 8px; border-radius: 4px;
+    background: linear-gradient(90deg, #c9d3e0, #8796ab); }
+  .pole::before { content: ""; position: absolute; top: -10px; left: -6px; width: 20px; height: 20px; border-radius: 50%; background: #d8e0ea; }
+  .flag { position: absolute; left: calc(18% + 8px); width: 62%; max-height: 45%;
+    top: 55%; opacity: .18; filter: grayscale(.7);
+    transition: top 1.6s cubic-bezier(.3,.7,.3,1), opacity 1.2s, filter 1.2s; }
+  .flag svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .slot.up .flag { top: 2%; opacity: 1; filter: none; animation: flutter 2.4s ease-in-out infinite 1.6s; transform-origin: left center; }
+  @keyframes flutter { 0%,100% { transform: skewY(0deg) scaleX(1); } 50% { transform: skewY(-2deg) scaleX(.97); } }
+  .slot .name { margin-top: 1vh; font-size: clamp(14px, 2.4vh, 24px); font-weight: 600; text-align: center; }
+  .slot .state { font-size: clamp(12px, 2vh, 20px); color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+  .slot.up .state { color: var(--accent); }
+
+  /* Countdown */
+  .count { text-align: center; padding: 1vh 0 2vh; }
+  .count .label { font-size: clamp(16px, 3vh, 32px); color: var(--muted); }
+  .count .big { font-size: clamp(64px, 20vh, 240px); line-height: 1; font-weight: 800;
+    font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .count .next { font-size: clamp(16px, 3vh, 32px); margin-top: .5vh; }
+  .count .next b { color: var(--accent); }
+  body.racing .count .big { color: var(--go); }
+  body.seq .count .big { color: var(--accent); }
+
+  /* Flash on each signal */
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .6s; }
+  #flash.on { opacity: .55; transition: none; }
+
+  /* Arm overlay (browsers need one tap before they allow sound) */
+  #arm { position: fixed; inset: 0; background: rgba(5,15,30,.92); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2vh; text-align: center; padding: 4vw; z-index: 10; }
+  #arm button { font-size: clamp(24px, 5vh, 48px); padding: .6em 1.6em; border-radius: 18px; border: 0;
+    background: var(--accent); color: #111; font-weight: 800; cursor: pointer; }
+  #arm p { color: var(--muted); max-width: 40em; font-size: clamp(14px, 2.4vh, 22px); margin: 0; }
+
+  /* Settings */
+  dialog { background: var(--panel); color: var(--ink); border: 1px solid #2c4b78; border-radius: 16px;
+    padding: 24px 28px; max-width: 560px; width: 92vw; font-size: 18px; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h2 { margin-top: 0; }
+  dialog label { display: block; margin: 14px 0 6px; color: var(--muted); }
+  dialog input[type=time] { font-size: 22px; padding: 6px 10px; border-radius: 8px; border: 1px solid #2c4b78; background: #0b1f3a; color: var(--ink); }
+  .days { display: flex; flex-wrap: wrap; gap: 8px; }
+  .days label { margin: 0; display: flex; align-items: center; gap: 4px; color: var(--ink);
+    background: #0b1f3a; border: 1px solid #2c4b78; border-radius: 8px; padding: 6px 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .row button { font-size: 17px; padding: 10px 14px; border-radius: 10px; border: 1px solid #2c4b78;
+    background: #0b1f3a; color: var(--ink); cursor: pointer; }
+  .row button.primary { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 700; }
+  .seqlist { font-size: 15px; color: var(--muted); line-height: 1.6; margin: 14px 0 0; padding-left: 20px; }
+  input[type=range] { width: 100%; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⛵ Sahali's Start</h1>
+  <div>
+    <span class="clock" id="clock">--:--:--</span>
+    <button class="icon-btn" id="openSettings" aria-label="Settings">⚙︎</button>
+  </div>
+</header>
+
+<main class="mast">
+  <div class="slot" id="slot-p5">
+    <div class="pole-wrap"><div class="pole"></div>
+      <div class="flag">
+        <!-- Numeral pennant 5: yellow at the hoist, blue at the fly -->
+        <svg viewBox="0 0 240 100" aria-label="Numeral pennant 5">
+          <defs><clipPath id="pen5"><path d="M0 0 L240 42 L240 58 L0 100 Z"/></clipPath></defs>
+          <g clip-path="url(#pen5)">
+            <rect x="0" y="0" width="120" height="100" fill="#ffd200"/>
+            <rect x="120" y="0" width="120" height="100" fill="#1f4fa8"/>
+          </g>
+          <path d="M0 0 L240 42 L240 58 L0 100 Z" fill="none" stroke="#0006" stroke-width="2"/>
+        </svg>
+      </div>
+    </div>
+    <div class="name">Pennant 5 · Class flag</div>
+    <div class="state">down</div>
+  </div>
+
+  <div class="slot" id="slot-P">
+    <div class="pole-wrap"><div class="pole"></div>
+      <div class="flag">
+        <!-- Flag P ("Blue Peter"): blue with a white square -->
+        <svg viewBox="0 0 150 100" aria-label="Flag P, the blue square">
+          <rect x="0" y="0" width="150" height="100" fill="#1f4fa8"/>
+          <rect x="50" y="25" width="50" height="50" fill="#ffffff"/>
+          <rect x="0" y="0" width="150" height="100" fill="none" stroke="#0006" stroke-width="2"/>
+        </svg>
+      </div>
+    </div>
+    <div class="name">Blue Square (Flag P) · Prep</div>
+    <div class="state">down</div>
+  </div>
+
+  <div class="slot" id="slot-p6">
+    <div class="pole-wrap"><div class="pole"></div>
+      <div class="flag">
+        <!-- Numeral pennant 6: black over white -->
+        <svg viewBox="0 0 240 100" aria-label="Numeral pennant 6">
+          <defs><clipPath id="pen6"><path d="M0 0 L240 42 L240 58 L0 100 Z"/></clipPath></defs>
+          <g clip-path="url(#pen6)">
+            <rect x="0" y="0" width="240" height="50" fill="#111111"/>
+            <rect x="0" y="50" width="240" height="50" fill="#ffffff"/>
+          </g>
+          <path d="M0 0 L240 42 L240 58 L0 100 Z" fill="none" stroke="#9fb3cf" stroke-width="2"/>
+        </svg>
+      </div>
+    </div>
+    <div class="name">Pennant 6 · Start</div>
+    <div class="state">down</div>
+  </div>
+</main>
+
+<section class="count">
+  <div class="label" id="label">Next start</div>
+  <div class="big" id="big">--:--</div>
+  <div class="next" id="next"></div>
+</section>
+
+<div id="flash"></div>
+
+<div id="arm">
+  <div style="font-size:clamp(28px,6vh,64px);font-weight:800">⛵ Sahali's Start Sequence</div>
+  <p>Tap once to turn on the horn. Browsers don't allow sound until the screen has been tapped.
+     Leave this page open with the tablet plugged in, and it will run the sequence every day.</p>
+  <button id="armBtn">Tap to start</button>
+</div>
+
+<dialog id="settings">
+  <h2>Settings</h2>
+  <label for="startTime">Start time (Pennant 6 goes up)</label>
+  <input type="time" id="startTime" value="08:10">
+  <label>Run on these days</label>
+  <div class="days" id="days"></div>
+  <label for="vol">Horn volume</label>
+  <input type="range" id="vol" min="0.05" max="1" step="0.05" value="0.8">
+  <ol class="seqlist" id="seqlist"></ol>
+  <div class="row">
+    <button id="testHorn">Test horn</button>
+    <button id="practice">Practice now (5 min)</button>
+    <button id="quick">Quick test (30 sec)</button>
+    <button id="cancelPractice">Stop practice</button>
+  </div>
+  <div class="row"><button class="primary" id="saveSettings">Save</button></div>
+</dialog>
+
+<script>
+(() => {
+  // ---- Sequence (seconds relative to the start) ----
+  // Follows the shape of RRS 26: warning at -5, preparatory at -4, prep down at -1, start at 0.
+  const SIGNALS = [
+    { off: -300, name: 'Warning',     text: 'Pennant 5 goes up',               sound: 1.0 },
+    { off: -240, name: 'Preparatory', text: 'Blue Square goes up',             sound: 1.0 },
+    { off:  -60, name: 'One minute',  text: 'Blue Square comes down',          sound: 2.0 }, // long sound
+    { off:    0, name: 'Start',       text: 'Pennant 5 down, Pennant 6 up',    sound: 1.0 },
+  ];
+  const AFTER = 600; // seconds pennant 6 stays up / "racing" timer runs after the start
+
+  const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const store = {
+    get() {
+      try { return Object.assign({ time: '08:10', days: [0,1,2,3,4,5,6], vol: 0.8 }, JSON.parse(localStorage.getItem('sahali-start') || '{}')); }
+      catch { return { time: '08:10', days: [0,1,2,3,4,5,6], vol: 0.8 }; }
+    },
+    set(v) { localStorage.setItem('sahali-start', JSON.stringify(v)); }
+  };
+  let cfg = store.get();
+  let practice = null; // { start: ms, scale: number }
+
+  // ---- Audio ----
+  let ctx = null;
+  function ensureAudio() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+  }
+  function horn(seconds) {
+    if (!ctx) return;
+    ensureAudio();
+    const t = ctx.currentTime, v = cfg.vol;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(v, t + 0.03);
+    g.gain.setValueAtTime(v, t + seconds - 0.08);
+    g.gain.linearRampToValueAtTime(0, t + seconds);
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200;
+    f.connect(g).connect(ctx.destination);
+    [415, 523, 622].forEach(fr => {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr;
+      o.connect(f); o.start(t); o.stop(t + seconds + 0.05);
+    });
+  }
+  function flash() {
+    const el = document.getElementById('flash');
+    el.classList.add('on'); requestAnimationFrame(() => setTimeout(() => el.classList.remove('on'), 120));
+  }
+
+  // ---- Keep the screen awake ----
+  let wakeLock = null;
+  async function keepAwake() {
+    try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); }
+    catch (e) { /* not supported or denied; tablet auto-lock must be turned off instead */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); ensureAudio(); } });
+
+  // ---- Scheduling ----
+  function nextStart(now) {
+    if (practice) return { start: practice.start, scale: practice.scale };
+    const [hh, mm] = cfg.time.split(':').map(Number);
+    for (let d = 0; d < 8; d++) {
+      const s = new Date(now); s.setDate(s.getDate() + d); s.setHours(hh, mm, 0, 0);
+      if (!cfg.days.includes(s.getDay())) continue;
+      if (s.getTime() + AFTER * 1000 > now) return { start: s.getTime(), scale: 1 };
+    }
+    return null;
+  }
+
+  const fired = new Set();
+  function signalTime(seq, sig) { return seq.start + sig.off * 1000 * seq.scale; }
+
+  const pad = n => String(n).padStart(2, '0');
+  function fmt(sec, withHours) {
+    sec = Math.max(0, Math.ceil(sec));
+    const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+    return (withHours || h) ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+  }
+  function fmtClock(d) {
+    return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+  function setSlot(id, up) {
+    const el = document.getElementById(id);
+    el.classList.toggle('up', up);
+    el.querySelector('.state').textContent = up ? 'UP' : 'down';
+  }
+
+  const $ = id => document.getElementById(id);
+
+  function tick() {
+    const now = Date.now();
+    $('clock').textContent = new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+
+    let seq = nextStart(now);
+    if (practice && now > practice.start + AFTER * 1000 * practice.scale) { practice = null; seq = nextStart(now); }
+    if (!seq) { $('label').textContent = 'No days selected'; $('big').textContent = '--:--'; $('next').textContent = ''; return; }
+
+    const t = (now - seq.start) / 1000 / seq.scale; // seconds relative to start, unscaled
+
+    // Fire horn for signals we just crossed (skip ones missed by more than 3 s, e.g. tablet was asleep)
+    SIGNALS.forEach((sig, i) => {
+      const at = signalTime(seq, sig), key = seq.start + ':' + i;
+      if (now >= at && !fired.has(key)) {
+        fired.add(key);
+        if (now - at < 3000) { horn(sig.sound); flash(); }
+      }
+    });
+
+    // Flags
+    setSlot('slot-p5', t >= -300 && t < 0);
+    setSlot('slot-P',  t >= -240 && t < -60);
+    setSlot('slot-p6', t >= 0 && t < AFTER);
+
+    const realLeft = sig => (signalTime(seq, sig) - now) / 1000;
+    document.body.classList.toggle('seq', t >= -300 && t < 0);
+    document.body.classList.toggle('racing', t >= 0);
+
+    const startLabel = fmtClock(new Date(seq.start));
+    const dayLabel = new Date(seq.start).toDateString() === new Date(now).toDateString() ? 'today'
+                   : DAY_NAMES[new Date(seq.start).getDay()];
+    if (t < -300) {
+      $('label').textContent = `${practice ? 'Practice' : 'Sequence'} begins in`;
+      $('big').textContent = fmt(realLeft(SIGNALS[0]), true);
+      $('next').innerHTML = `Pennant 5 up at <b>${fmtClock(new Date(signalTime(seq, SIGNALS[0])))}</b> · Start <b>${startLabel}</b> ${dayLabel}`;
+    } else if (t < 0) {
+      $('label').textContent = practice ? 'Practice — time to start' : 'Time to start';
+      $('big').textContent = fmt(-t * seq.scale);
+      const nxt = SIGNALS.find(s => signalTime(seq, s) > now);
+      $('next').innerHTML = nxt ? `Next: <b>${nxt.text}</b> in ${fmt(realLeft(nxt))}` : '';
+    } else {
+      $('label').textContent = 'Started! Racing for';
+      $('big').textContent = '+' + fmt(t * seq.scale);
+      $('next').innerHTML = `Started at <b>${startLabel}</b>`;
+    }
+  }
+
+  // ---- Settings UI ----
+  const dlg = $('settings');
+  function renderSettings() {
+    $('startTime').value = cfg.time;
+    $('vol').value = cfg.vol;
+    $('days').innerHTML = DAY_NAMES.map((n, i) =>
+      `<label><input type="checkbox" value="${i}" ${cfg.days.includes(i) ? 'checked' : ''}> ${n}</label>`).join('');
+    renderSeqList();
+  }
+  function renderSeqList() {
+    const [hh, mm] = $('startTime').value.split(':').map(Number);
+    const base = new Date(); base.setHours(hh, mm, 0, 0);
+    $('seqlist').innerHTML = SIGNALS.map(s =>
+      `<li>${fmtClock(new Date(base.getTime() + s.off * 1000))} — ${s.name}: ${s.text} (${s.sound > 1 ? 'long horn' : 'horn'})</li>`).join('');
+  }
+  $('startTime').addEventListener('input', renderSeqList);
+  $('openSettings').onclick = () => { renderSettings(); dlg.showModal(); };
+  $('saveSettings').onclick = () => {
+    cfg = {
+      time: $('startTime').value || '08:10',
+      days: [...$('days').querySelectorAll('input:checked')].map(c => +c.value),
+      vol: +$('vol').value,
+    };
+    store.set(cfg); dlg.close(); tick();
+  };
+  $('vol').addEventListener('input', e => { cfg.vol = +e.target.value; });
+  $('testHorn').onclick = () => { ensureAudio(); horn(1); };
+  $('practice').onclick = () => { ensureAudio(); practice = { start: Date.now() + 300000 + 1000, scale: 1 }; dlg.close(); tick(); };
+  $('quick').onclick    = () => { ensureAudio(); practice = { start: Date.now() + 30000 + 1000, scale: 0.1 }; dlg.close(); tick(); };
+  $('cancelPractice').onclick = () => { practice = null; dlg.close(); tick(); };
+
+  $('armBtn').onclick = () => {
+    ensureAudio();
+    horn(0.25);
+    keepAwake();
+    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    $('arm').remove();
+  };
+
+  // Don't honk for signals that already passed when the page loads
+  (() => {
+    const now = Date.now(), seq = nextStart(now);
+    if (seq) SIGNALS.forEach((s, i) => { if (signalTime(seq, s) <= now) fired.add(seq.start + ':' + i); });
+  })();
+
+  tick();
+  setInterval(tick, 200);
+})();
+</script>
+</body>
+</html>
