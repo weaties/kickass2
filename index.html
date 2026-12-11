@@ -29,6 +29,7 @@
   .pole::before { content: ""; position: absolute; top: -10px; left: -6px; width: 20px; height: 20px; border-radius: 50%; background: #d8e0ea; }
   .flag { position: absolute; left: calc(18% + 8px); width: 62%; max-height: 45%; top: 55%; opacity: .18; filter: grayscale(.7);
     transition: top 1.6s cubic-bezier(.3,.7,.3,1), opacity 1.2s, filter 1.2s; }
+  .flag.stack { width: 44%; top: 40%; }
   .flag svg { width: 100%; height: auto; display: block; overflow: visible; }
   .slot.up .flag { top: 2%; opacity: 1; filter: none; animation: flutter 2.4s ease-in-out infinite 1.6s; transform-origin: left center; }
   @keyframes flutter { 0%,100% { transform: skewY(0deg) scaleX(1); } 50% { transform: skewY(-2deg) scaleX(.97); } }
@@ -161,22 +162,27 @@
   const P_FLAG = `<svg viewBox="0 0 150 100" aria-label="Flag P, the blue square">
     <rect width="150" height="100" fill="${COL.blue}"/><rect x="50" y="25" width="50" height="50" fill="#fff"/>
     <rect width="150" height="100" fill="none" stroke="#0006" stroke-width="2"/></svg>`;
-  function slot(id, svg, name) {
-    return `<div class="slot" id="${id}"><div class="pole-wrap"><div class="pole"></div><div class="flag">${svg}</div></div>
+  function slot(id, svg, name, count = 1) {
+    return `<div class="slot" id="${id}"><div class="pole-wrap"><div class="pole"></div><div class="flag${count > 1 ? ' stack' : ''}">${svg}</div></div>
       <div class="name">${name}</div><div class="state">down</div></div>`;
   }
-  const hasStartFlag = PENNANTS[P.startFlag] != null;
+  // classFlag / startFlag may be one number or a list (several pennants flown together)
+  const flagList = x => (x == null ? [] : [].concat(x)).filter(n => PENNANTS[n]);
+  const CLASS = flagList(P.classFlag), STARTF = flagList(P.startFlag);
+  const hasStartFlag = STARTF.length > 0;
+  const pn = ns => `Pennant${ns.length > 1 ? 's' : ''} ${ns.join(' & ')}`;
+  const stack = ns => ns.map(pennantSvg).join('<div style="height:6%"></div>');
   $('mast').innerHTML =
-    slot('slot-class', pennantSvg(P.classFlag), `Pennant ${P.classFlag} · Class flag`) +
+    slot('slot-class', stack(CLASS), `${pn(CLASS)} · Class flag${CLASS.length > 1 ? 's' : ''}`, CLASS.length) +
     slot('slot-P', P_FLAG, 'Blue Square (Flag P) · Prep') +
-    (hasStartFlag ? slot('slot-start', pennantSvg(P.startFlag), `Pennant ${P.startFlag} · Start`) : '');
+    (hasStartFlag ? slot('slot-start', stack(STARTF), `${pn(STARTF)} · Start`, STARTF.length) : '');
 
   // ---- Sequence (seconds relative to the start), shaped like RRS 26 ----
   const SIGNALS = [
-    { off: -300, name: 'Warning',     text: `Pennant ${P.classFlag} goes up`, sound: 1.0 },
+    { off: -300, name: 'Warning',     text: `${pn(CLASS)} up`, sound: 1.0 },
     { off: -240, name: 'Preparatory', text: 'Blue Square goes up',           sound: 1.0 },
     { off:  -60, name: 'One minute',  text: 'Blue Square comes down',        sound: 2.0 }, // long sound
-    { off:    0, name: 'Start',       text: `Pennant ${P.classFlag} down` + (hasStartFlag ? `, Pennant ${P.startFlag} up` : ''), sound: 1.0 },
+    { off:    0, name: 'Start',       text: `${pn(CLASS)} down` + (hasStartFlag ? `, ${pn(STARTF)} up` : ''), sound: 1.0 },
   ];
   const PROMPTS = (P.prompts || []).slice().sort((a, b) => a.at - b.at);
   const AFTER = 600; // seconds the "racing" timer runs after the start
@@ -335,7 +341,7 @@
     if (t < -300) {
       $('label').textContent = `${practice ? 'Practice' : 'Sequence'} begins in`;
       $('big').textContent = fmt(left(-300), true);
-      $('next').innerHTML = `Pennant ${P.classFlag} up at <b>${fmtClock(new Date(at(seq, -300)))}</b> · Start <b>${startLabel}</b> ${dayLabel}`;
+      $('next').innerHTML = `${pn(CLASS)} up at <b>${fmtClock(new Date(at(seq, -300)))}</b> · Start <b>${startLabel}</b> ${dayLabel}`;
     } else if (t < 0) {
       $('label').textContent = practice ? 'Practice — time to start' : 'Time to start';
       $('big').textContent = fmt(-t * seq.scale);
