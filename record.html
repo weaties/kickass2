@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Record voice prompts</title>
+<style>
+  body { margin: 0; padding: 20px; background: #0b1f3a; color: #f4f7fb; font: 17px/1.5 system-ui, -apple-system, sans-serif; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  p, li { color: #9fb3cf; }
+  .card { background: #12305a; border: 1px solid #2c4b78; border-radius: 14px; padding: 14px 16px; margin: 14px 0; }
+  .when { color: #ffd23f; font-weight: 700; }
+  .text { font-size: 20px; margin: 4px 0 10px; }
+  button, a.btn { font: inherit; padding: 10px 14px; border-radius: 10px; border: 1px solid #2c4b78; background: #0b1f3a;
+    color: #f4f7fb; cursor: pointer; text-decoration: none; display: inline-block; margin: 4px 6px 4px 0; }
+  button.rec { background: #d22630; border-color: #d22630; font-weight: 700; }
+  button.rec.on { animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  a.btn.ready { background: #ffd23f; color: #111; border-color: #ffd23f; font-weight: 700; }
+  .status { font-size: 14px; color: #9fb3cf; }
+  .err { color: #ff8a8a; }
+</style>
+<script src="profiles.js"></script>
+</head>
+<body>
+<h1 id="h"></h1>
+<p>Record each prompt, play it back, then download it. When you're done, upload the files on GitHub into the
+   folder shown below (open the folder, then <b>Add file → Upload files</b>). Any prompt you skip is read by the device's built-in voice.</p>
+<p>Folder: <b id="folder"></b></p>
+<div id="err" class="err"></div>
+<div id="list"></div>
+
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const PROFILES = window.PROFILES || {};
+  const pid = PROFILES[params.get('p')] ? params.get('p') : Object.keys(PROFILES)[0];
+  const P = PROFILES[pid];
+  const fill = s => s.replace(/\{names\}/g, P.names || '');
+  document.getElementById('h').textContent = `Voice prompts: ${P.title}`;
+  document.getElementById('folder').textContent = `audio/${pid}/`;
+  const prompts = (P.prompts || []).slice().sort((a, b) => a.at - b.at);
+  if (!prompts.length) document.getElementById('list').innerHTML = '<p>This profile has no prompts. Add some in profiles.js.</p>';
+
+  const when = at => at === 0 ? 'At the start' : at < 0
+    ? `${Math.floor(-at / 60) ? Math.floor(-at / 60) + ' min ' : ''}${-at % 60 ? -at % 60 + ' s ' : ''}before the start`
+    : `${at} s after the start`;
+
+  document.getElementById('list').innerHTML += prompts.map((p, i) => `
+    <div class="card" data-i="${i}">
+      <div class="when">${when(p.at)}</div>
+      <div class="text">“${fill(p.text)}”</div>
+      <button class="rec">● Record</button>
+      <button class="play" disabled>▶ Play</button>
+      <a class="btn dl" aria-disabled="true">⬇ t${p.at}.wav</a>
+      <div class="status"></div>
+    </div>`).join('');
+
+  let stream = null, recorder = null, chunks = [], activeCard = null;
+  const AC = window.AudioContext || window.webkitAudioContext;
+
+  async function getStream() {
+    if (stream) return stream;
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser cannot record. Open this page over https (the GitHub Pages address) in Safari or Chrome.');
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    return stream;
+  }
+
+  // Decode whatever the browser recorded, trim silence, normalize, and encode as 16-bit mono WAV
+  async function toWav(blob) {
+    const ctx = new AC();
+    const src = await new Promise((res, rej) => blob.arrayBuffer().then(b => ctx.decodeAudioData(b, res, rej)));
+    ctx.close?.();
+    const rate = 22050, len = Math.ceil(src.duration * rate);
+    const off = new OfflineAudioContext(1, len, rate);
+    const node = off.createBufferSource(); node.buffer = src; node.connect(off.destination); node.start();
+    let d = (await off.startRendering()).getChannelData(0);
+    let peak = 0; for (const v of d) peak = Math.max(peak, Math.abs(v));
+    const th = Math.max(0.02, peak * 0.05), padS = Math.floor(rate * 0.15);
+    let a = 0, b = d.length - 1;
+    while (a < b && Math.abs(d[a]) < th) a++;
+    while (b > a && Math.abs(d[b]) < th) b--;
+    d = d.subarray(Math.max(0, a - padS), Math.min(d.length, b + padS));
+    const gain = peak > 0 ? 0.9 / peak : 1;
+    const buf = new ArrayBuffer(44 + d.length * 2), v = new DataView(buf);
+    const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); v.setUint32(4, 36 + d.length * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, d.length * 2, true);
+    for (let i = 0; i < d.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, d[i] * gain)) * 0x7fff, true);
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+
+  document.getElementById('list').addEventListener('click', async e => {
+    const card = e.target.closest('.card'); if (!card) return;
+    const p = prompts[+card.dataset.i], status = card.querySelector('.status');
+    if (e.target.classList.contains('rec')) {
+      const btn = e.target;
+      if (recorder && recorder.state === 'recording') {
+        if (activeCard === card) recorder.stop();
+        return;
+      }
+      try {
+        recorder = new MediaRecorder(await getStream());
+      } catch (err) { document.getElementById('err').textContent = err.message || String(err); return; }
+      chunks = []; activeCard = card;
+      recorder.ondataavailable = ev => ev.data.size && chunks.push(ev.data);
+      recorder.onstop = async () => {
+        btn.classList.remove('on'); btn.textContent = '● Record again';
+        status.textContent = 'Processing…';
+        try {
+          const wav = await toWav(new Blob(chunks, { type: recorder.mimeType }));
+          const url = URL.createObjectURL(wav);
+          card.querySelector('.play').disabled = false;
+          card.querySelector('.play').onclick = () => new Audio(url).play();
+          const dl = card.querySelector('.dl');
+          dl.href = url; dl.download = `t${p.at}.wav`; dl.classList.add('ready'); dl.removeAttribute('aria-disabled');
+          status.textContent = `Ready: ${(wav.size / 1024).toFixed(0)} KB. Play it back, then download.`;
+        } catch (err) { status.innerHTML = `<span class="err">Couldn't process the recording: ${err.message || err}</span>`; }
+      };
+      recorder.start();
+      btn.classList.add('on'); btn.textContent = '■ Stop';
+      status.textContent = 'Recording… tap Stop when done.';
+    }
+  });
+})();
+</script>
+</body>
+</html>
