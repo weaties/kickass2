@@ -76,6 +76,7 @@
   input[type=range] { width: 100%; }
 </style>
 <script src="profiles.js"></script>
+<script src="custom.js"></script>
 </head>
 <body>
 <header>
@@ -121,6 +122,7 @@
     <button id="quick">Quick test (30 sec)</button>
     <button id="cancelPractice">Stop practice</button>
   </div>
+  <p style="font-size:15px;color:var(--muted)"><a id="editSetup" style="color:var(--accent)" href="setup.html">Change names, grades or flags…</a></p>
   <div class="row"><button class="primary" id="saveSettings">Save</button><button id="closeSettings">Cancel</button></div>
 </dialog>
 
@@ -131,8 +133,17 @@
   // ---- Profile ----
   const params = new URLSearchParams(location.search);
   const PROFILES = window.PROFILES || {};
-  const pid = PROFILES[params.get('p')] ? params.get('p') : Object.keys(PROFILES)[0];
-  const P = PROFILES[pid] || { title: 'Start', time: '08:10', classFlag: 5, startFlag: 6, names: '', prompts: [] };
+  const ask = params.get('p');
+  const named = PROFILES[ask] ? ask : (window.PROFILE_ALIASES || {})[ask];
+  const custom = !named && window.customProfile ? customProfile(params) : null;
+  if (!named && !custom) {
+    // Plain address: devices already set up for Sahali keep opening her page; everyone else gets the setup page
+    const sahali = localStorage.getItem('start-seq-sahali') || localStorage.getItem('sahali-start');
+    location.replace(sahali && PROFILES.sahali ? '?p=sahali' : 'setup.html');
+    return;
+  }
+  const pid = named || 'custom';
+  const P = named ? PROFILES[named] : custom;
   const fill = s => s.replace(/\{names\}/g, P.names || '');
   document.title = P.title;
   $('title').textContent = '⛵ ' + P.title;
@@ -184,12 +195,12 @@
     { off:  -60, name: 'One minute',  text: 'Blue Square comes down',        sound: 2.0 }, // long sound
     { off:    0, name: 'Start',       text: `${pn(CLASS)} down` + (hasStartFlag ? `, ${pn(STARTF)} up` : ''), sound: 1.0 },
   ];
-  const PROMPTS = (P.prompts || []).slice().sort((a, b) => a.at - b.at);
+  const PROMPTS = (P.prompts === 'default' ? (window.DEFAULT_PROMPTS || []) : (P.prompts || [])).slice().sort((a, b) => a.at - b.at);
   const AFTER = 600; // seconds the "racing" timer runs after the start
   const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
-  const KEY = 'start-seq-' + pid;
-  const defaults = { time: P.time, days: [0,1,2,3,4,5,6], vol: 0.8, voice: true };
+  const KEY = 'start-seq-' + (custom ? 'c' + location.search : pid);
+  const defaults = { time: P.time, days: P.days || [0,1,2,3,4,5,6], vol: 0.8, voice: P.voice !== false };
   let cfg;
   try { cfg = Object.assign({}, defaults, JSON.parse(localStorage.getItem(KEY) || (pid === 'sahali' && localStorage.getItem('sahali-start')) || '{}')); }
   catch { cfg = Object.assign({}, defaults); }
@@ -224,7 +235,7 @@
 
   // ---- Voice prompts: recording if present, else built-in speech ----
   const recorded = {}; // at -> url, set once the file is known to load
-  PROMPTS.forEach(pr => {
+  if (!custom) PROMPTS.forEach(pr => {
     const url = `audio/${pid}/t${pr.at}.wav`;
     const probe = new Audio();
     probe.preload = 'auto';
@@ -376,6 +387,7 @@
   }
   $('startTime').addEventListener('input', renderSeqList);
   $('openSettings').onclick = openSettings;
+  $('editSetup').href = 'setup.html' + (custom ? location.search : '');
   $('closeSettings').onclick = () => dlg.close();
   $('saveSettings').onclick = () => {
     cfg = {

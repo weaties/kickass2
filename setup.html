@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up a start sequence</title>
+<style>
+  :root { --bg: #0b1f3a; --panel: #12305a; --ink: #f4f7fb; --muted: #9fb3cf; --accent: #ffd23f; --line: #2c4b78; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--ink); font: 18px/1.5 system-ui, -apple-system, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 30px; }
+  p.lead, .hint { color: var(--muted); }
+  .hint { font-size: 15px; margin: 4px 0 0; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin: 18px 0; }
+  h2 { margin: 0 0 10px; font-size: 20px; }
+  input, select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .kid { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; }
+  .kid input { flex: 1; min-width: 0; }
+  button, a.btn { font: inherit; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-block; }
+  button.primary, a.primary { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 700; }
+  .x { padding: 8px 12px; }
+  .days { display: flex; flex-wrap: wrap; gap: 8px; }
+  .days label, .radio label { display: inline-flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+  .radio { display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  #link { font-family: ui-monospace, Menlo, monospace; font-size: 17px; word-break: break-all; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 10px 0; user-select: all; }
+  ol { color: var(--muted); padding-left: 22px; margin: 8px 0 0; }
+  .warn { color: #ffb4a8; }
+  .profiles a { color: var(--accent); margin-right: 14px; }
+</style>
+<script src="profiles.js"></script>
+<script src="custom.js"></script>
+</head>
+<body>
+<main>
+  <h1>⛵ Set up a start sequence</h1>
+  <p class="lead">A sailboat-race style countdown for getting out the door: a class flag for each kid's grade goes up 5 minutes before,
+    the Blue Square at 4, down at 1, then the start, with a horn at each signal and spoken reminders along the way.
+    Fill this in to get a link for your tablet or TV.</p>
+
+  <section>
+    <h2>Kids</h2>
+    <div id="kids"></div>
+    <button id="addKid">+ Add a kid</button>
+    <p class="hint">Grades 1–8 each get their numeral pennant. Kindergarten and grades 9–12 don't have one yet, so no flag is shown for them.</p>
+  </section>
+
+  <section>
+    <h2>Start time</h2>
+    <div class="row"><input type="time" id="time" value="08:00"> <span class="hint" style="margin:0">when it's time to be out the door</span></div>
+    <h2 style="margin-top:18px">Days</h2>
+    <div class="days" id="days"></div>
+  </section>
+
+  <section>
+    <h2>At the start</h2>
+    <div class="radio">
+      <label><input type="radio" name="next" value="next" checked> Fly each kid's next grade (5th grader → pennant 6)</label>
+      <label><input type="radio" name="next" value="none"> No flag, just the horn</label>
+    </div>
+    <h2 style="margin-top:18px">Options</h2>
+    <div class="radio">
+      <label><input type="checkbox" id="voice" checked> Spoken reminders (the device's built-in voice)</label>
+    </div>
+    <div class="row" style="margin-top:12px"><input id="title" placeholder="Page title (optional)" style="flex:1"></div>
+  </section>
+
+  <section>
+    <h2>Your link</h2>
+    <div id="link"></div>
+    <div class="row">
+      <a class="btn primary" id="open">Open it</a>
+      <button id="copy">Copy link</button>
+      <span class="hint" id="copied" style="margin:0"></span>
+    </div>
+    <p class="hint">Open the link on the tablet or TV and bookmark it (on a phone or tablet, use "Add to Home Screen").
+      The link holds the whole setup, so nothing needs to be saved anywhere else.</p>
+    <ol id="preview"></ol>
+    <p class="warn" id="warn"></p>
+  </section>
+
+  <p class="hint profiles" id="profiles"></p>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const DAY = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const params = new URLSearchParams(location.search);
+
+  // ---- Fill the form, from the address if we came from an existing page ----
+  const startKids = parseKids(params.get('kids'));
+  const startDays = (params.get('days') || '0123456').split('').map(Number);
+  if (normTime(params.get('t'))) $('time').value = normTime(params.get('t'));
+  if (params.get('next') === 'none') document.querySelector('input[name=next][value=none]').checked = true;
+  if (params.get('voice') === '0') $('voice').checked = false;
+  if (params.get('title')) $('title').value = params.get('title');
+  $('days').innerHTML = DAY.map((d, i) => `<label><input type="checkbox" value="${i}" ${startDays.includes(i) ? 'checked' : ''}> ${d}</label>`).join('');
+
+  const gradeOptions = sel => [['', 'Grade…'], ['0', 'Kindergarten'], ...[...Array(12)].map((_, i) => [String(i + 1), `Grade ${i + 1}`])]
+    .map(([v, t]) => `<option value="${v}" ${String(sel) === v ? 'selected' : ''}>${t}</option>`).join('');
+  function addKid(name = '', grade = '') {
+    const div = document.createElement('div');
+    div.className = 'kid';
+    div.innerHTML = `<input placeholder="Name" value="${name.replace(/"/g, '&quot;')}"><select>${gradeOptions(grade ?? '')}</select><button class="x" aria-label="Remove">✕</button>`;
+    div.querySelector('.x').onclick = () => { div.remove(); update(); };
+    $('kids').appendChild(div);
+  }
+  (startKids.length ? startKids : [{ name: '', grade: '' }]).forEach(k => addKid(k.name, k.grade));
+  $('addKid').onclick = () => { addKid(); update(); };
+
+  // ---- Build the link ----
+  function build() {
+    const kids = [...document.querySelectorAll('.kid')].map(d => ({
+      name: d.querySelector('input').value.trim().replace(/[,]/g, ' '),
+      grade: d.querySelector('select').value,
+    })).filter(k => k.name);
+    const q = new URLSearchParams();
+    q.set('kids', kids.map(k => k.grade !== '' ? `${k.name}-${k.grade}` : k.name).join(','));
+    q.set('t', $('time').value.replace(':', ''));
+    const days = [...$('days').querySelectorAll('input:checked')].map(c => c.value).join('');
+    if (days !== '0123456') q.set('days', days);
+    if (document.querySelector('input[name=next]:checked').value === 'none') q.set('next', 'none');
+    if (!$('voice').checked) q.set('voice', '0');
+    if ($('title').value.trim()) q.set('title', $('title').value.trim());
+    return { kids, query: q.toString().replace(/%2C/g, ','), days };
+  }
+  function update() {
+    const { kids, query, days } = build();
+    const url = new URL('index.html?' + query, location.href).href;
+    $('link').textContent = kids.length ? url : 'Add at least one name.';
+    $('open').href = kids.length ? url : '#';
+    const P = customProfile(new URLSearchParams(query));
+    const warn = [];
+    if (kids.some(k => k.grade === '' || +k.grade < 1 || +k.grade > MAX_PENNANT)) warn.push('Some kids have no pennant (no grade, kindergarten, or grade 9+), so no flag is shown for them.');
+    if (!days) warn.push('No days are ticked, so it will never run.');
+    $('warn').textContent = warn.join(' ');
+    if (!P) { $('preview').innerHTML = ''; return; }
+    const [hh, mm] = P.time.split(':').map(Number);
+    const at = off => { const d = new Date(); d.setHours(hh, mm, 0, 0); return new Date(d.getTime() + off * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+    const pn = ns => ns.length ? `Pennant${ns.length > 1 ? 's' : ''} ${ns.join(' & ')}` : 'Warning (no pennant)';
+    const start = (P.startFlag || []).filter(n => n <= MAX_PENNANT);
+    const rows = [
+      [-300, `${pn(P.classFlag)} up · horn`], [-240, 'Blue Square up · horn'], [-60, 'Blue Square down · long horn'],
+      [0, `Start: ${P.classFlag.length ? pn(P.classFlag) + ' down' : 'horn'}${start.length ? ', ' + pn(start) + ' up' : ''}`],
+      ...(P.voice ? DEFAULT_PROMPTS.map(p => [p.at + 0.1, `🗣 “${p.text.replace(/\{names\}/g, P.names)}”`]) : []),
+    ].sort((a, b) => a[0] - b[0]);
+    $('preview').innerHTML = rows.map(([o, t]) => `<li>${at(Math.round(o))} — ${t}</li>`).join('');
+  }
+  document.addEventListener('input', update);
+  document.addEventListener('change', update);
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('link').textContent); $('copied').textContent = 'Copied'; }
+    catch { $('copied').textContent = 'Select the link above and copy it'; }
+  };
+  update();
+
+  // Pages set up in profiles.js (these can have recorded voices)
+  const named = Object.entries(window.PROFILES || {});
+  if (named.length) $('profiles').innerHTML = 'Saved pages: ' + named.map(([id, p]) => `<a href="index.html?p=${id}">${p.title}</a>`).join('');
+})();
+</script>
+</body>
+</html>

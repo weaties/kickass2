@@ -34,12 +34,13 @@
 (() => {
   const params = new URLSearchParams(location.search);
   const PROFILES = window.PROFILES || {};
-  const pid = PROFILES[params.get('p')] ? params.get('p') : Object.keys(PROFILES)[0];
+  const ask = params.get('p');
+  const pid = PROFILES[ask] ? ask : (window.PROFILE_ALIASES || {})[ask] || Object.keys(PROFILES)[0];
   const P = PROFILES[pid];
   const fill = s => s.replace(/\{names\}/g, P.names || '');
   document.getElementById('h').textContent = `Voice prompts: ${P.title}`;
   document.getElementById('folder').textContent = `audio/${pid}/`;
-  const prompts = (P.prompts || []).slice().sort((a, b) => a.at - b.at);
+  const prompts = (P.prompts === 'default' ? (window.DEFAULT_PROMPTS || []) : (P.prompts || [])).slice().sort((a, b) => a.at - b.at);
   if (!prompts.length) document.getElementById('list').innerHTML = '<p>This profile has no prompts. Add some in profiles.js.</p>';
 
   const when = at => at === 0 ? 'At the start' : at < 0
